@@ -1,0 +1,14 @@
+node_modules/
+.next/
+.env*
+!.env.example
+.firebase/
+functions/lib/
+*.log
+playwright-report/
+test-results/
+*.tsbuildinfo
+
+functions/.secret.local
+functions/.env
+functions/.env.*

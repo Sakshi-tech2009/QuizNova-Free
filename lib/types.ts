@@ -1,0 +1,11 @@
+export type Kind='single'|'truefalse'|'multi'|'short'|'poll';
+export type Question={id:string;type:Kind;text:string;options:string[];correct:number[];correctText:string[];seconds:number;points:number};
+export type Quiz={id?:string;title:string;description:string;category:string;difficulty:'easy'|'medium'|'hard';visibility:'private'|'public'|'unlisted';questions:Question[];published?:boolean;updatedAt?:number};
+export type PublicQuiz=Omit<Quiz,'questions'>&{id:string;questionCount:number;publishedAt:number};
+export type Player={uid:string;nickname:string;avatar:string;score?:number;rank?:number;correct?:number;streak?:number};
+export type Game={id:string;pin:string;hostId:string;title:string;state:'LOBBY'|'QUESTION_ACTIVE'|'QUESTION_CLOSED'|'PAUSED'|'ANSWER_REVEAL'|'LEADERBOARD'|'COMPLETED'|'CANCELLED'|'EXPIRED';version:number;index:number;total:number;locked:boolean;players?:Record<string,Player>;answerCount:number;deadline?:number;remainingMs?:number;question?:{id:string;type:Kind;text:string;options?:string[];durationMs:number;points:number};reveal?:{correct?:number[];correctText?:string[];counts?:number[];correctCount:number;submitted:number};leaderboard?:Player[]};
+export type Personal={score:number;streak:number;submitted:boolean;earned?:number;correct?:boolean;wasPoll?:boolean;rank?:number};
+export type History={id:string;title:string;completedAt:number;totalQuestions:number;players:Player[];questionStats:{text:string;type:Kind;correct:number;submitted:number;eligible:number;responseTotalMs:number;counts?:number[]}[]};
+export const avatars=['🚀','🦊','🐱','🐼','🐸','🤖','🐙','⭐'];
+export const freshQuestion=():Question=>({id:crypto.randomUUID(),type:'single',text:'',options:['','','',''],correct:[0],correctText:[],seconds:20,points:1000});
+export const freshQuiz=():Quiz=>({title:'',description:'',category:'General',difficulty:'medium',visibility:'private',questions:[freshQuestion()]});

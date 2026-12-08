@@ -1,0 +1,5 @@
+'use client';
+import {Canvas} from '@react-three/fiber';
+import {Float,Html,RoundedBox,OrbitControls} from '@react-three/drei';
+import type {Player} from '@/lib/types';
+export default function Podium({players}:{players:Player[]}){const winners=players.slice(0,3);return <div className="podium-scene"><Canvas camera={{position:[0,3.2,8],fov:43}} dpr={[1,1.5]}><ambientLight intensity={1.8}/><directionalLight intensity={3} position={[3,5,4]}/>{winners.map((p,i)=>{const x=[0,-2,2][i],h=[2.1,1.45,1][i],color=['#facc15','#cbd5e1','#d97706'][i];return <group key={p.uid} position={[x,0,0]}><RoundedBox args={[1.7,h,1.7]} radius={.12} position={[0,h/2-1,0]}><meshStandardMaterial color={color} metalness={.6} roughness={.27}/></RoundedBox><Float floatIntensity={.3}><Html center position={[0,h+.1,0]}><div className="winner-label"><span>{p.avatar}</span><b>{p.nickname}</b><small>{p.score??0} pts</small></div></Html></Float><Html center position={[0,h/2-1,.9]}><b className="podium-number">{i+1}</b></Html></group>})}<OrbitControls enableZoom={false} enablePan={false}/></Canvas></div>}

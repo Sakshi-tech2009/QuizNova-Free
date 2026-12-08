@@ -1,0 +1,68 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function signed(){return request.auth != null;}
+  function owner(uid){return signed() && request.auth.uid == uid;}
+  function registered(){return signed() && request.auth.token.firebase.sign_in_provider != 'anonymous';}
+  function game(s){return get(/databases/$(database)/documents/games/$(s)).data;}
+  function afterGame(s){return getAfter(/databases/$(database)/documents/games/$(s)).data;}
+  function host(s){return registered() && game(s).hostId==request.auth.uid;}
+  function participant(s){return signed() && exists(/databases/$(database)/documents/games/$(s)/members/$(request.auth.uid)) && get(/databases/$(database)/documents/games/$(s)/members/$(request.auth.uid)).data.removed==false;}
+  function quizAfter(id){return getAfter(/databases/$(database)/documents/quizzes/$(id)).data;}
+  function validQuiz(q){return q.keys().hasOnly(['title','description','category','difficulty','visibility','questions','ownerId','updatedAt','createdAt','published']) && q.ownerId==request.auth.uid && q.title is string && q.title.size()>0 && q.title.size()<=120 && q.description is string && q.description.size()<=1000 && q.category is string && q.category.size()>0 && q.category.size()<=50 && q.difficulty in ['easy','medium','hard'] && q.visibility in ['private','public','unlisted'] && q.questions is list && q.questions.size()>=1 && q.questions.size()<=50 && q.published is bool && (!q.published || q.visibility!='private') && q.updatedAt is int && q.createdAt is int;}
+  function publicationMatches(id,q){let p=getAfter(/databases/$(database)/documents/publishedQuizzes/$(id)).data;return p.ownerId==q.ownerId && p.title==q.title && p.description==q.description && p.category==q.category && p.difficulty==q.difficulty && p.visibility==q.visibility && p.questionCount==q.questions.size();}
+  function publicationValid(id,q){return q.published?publicationMatches(id,q):!existsAfter(/databases/$(database)/documents/publishedQuizzes/$(id));}
+  match /users/{uid} {
+   allow read: if owner(uid);
+   allow create,update: if owner(uid) && request.resource.data.keys().hasOnly(['displayName','theme','reducedMotion','sound','avatar','updatedAt']) && (!('displayName' in request.resource.data) || (request.resource.data.displayName is string && request.resource.data.displayName.size()<=60)) && (!('theme' in request.resource.data) || request.resource.data.theme in ['dark','light']) && (!('reducedMotion' in request.resource.data) || request.resource.data.reducedMotion is bool) && (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt is int);
+  }
+  match /quizzes/{id} {
+   allow read: if registered() && resource.data.ownerId==request.auth.uid;
+   allow create: if registered() && validQuiz(request.resource.data) && publicationValid(id,request.resource.data);
+   allow update: if registered() && resource.data.ownerId==request.auth.uid && validQuiz(request.resource.data) && publicationValid(id,request.resource.data);
+   allow delete: if registered() && resource.data.ownerId==request.auth.uid && !existsAfter(/databases/$(database)/documents/publishedQuizzes/$(id));
+  }
+  match /publishedQuizzes/{id} {
+   allow get: if true;
+   allow list: if resource.data.visibility=='public' && request.query.limit<=50;
+   allow create,update: if registered() && request.resource.data.keys().hasOnly(['ownerId','title','description','category','difficulty','visibility','questionCount','publishedAt']) && quizAfter(id).ownerId==request.auth.uid && quizAfter(id).published==true && publicationMatches(id,quizAfter(id)) && request.resource.data.publishedAt is int && (!exists(/databases/$(database)/documents/publishedQuizzes/$(id)) || resource.data.ownerId==request.auth.uid);
+   allow delete: if registered() && resource.data.ownerId==request.auth.uid && (!existsAfter(/databases/$(database)/documents/quizzes/$(id)) || quizAfter(id).published==false);
+  }
+  function validGame(g){return g.keys().hasOnly(['id','pin','hostId','title','state','version','index','total','locked','players','answerCount','leaderboard','deadline','startedAt','remainingMs','question','reveal','completedAt','expiresAt','personal']) && g.id is string && g.hostId==request.auth.uid && g.pin is string && g.pin.matches('^[0-9]{6}$') && g.title is string && g.title.size()<=120 && g.state in ['LOBBY','QUESTION_ACTIVE','QUESTION_CLOSED','PAUSED','ANSWER_REVEAL','LEADERBOARD','COMPLETED','CANCELLED','EXPIRED'] && g.version is int && g.version>=0 && g.total is int && g.total>=1 && g.total<=50 && g.locked is bool && g.players is map && g.players.size()<=25 && g.personal is map && g.personal.size()<=25 && g.leaderboard is list && g.leaderboard.size()<=25 && g.expiresAt is int && (!('question' in g) || g.question.keys().hasOnly(['id','type','text','options','durationMs','points'])) && (!('reveal' in g) || g.state in ['ANSWER_REVEAL','LEADERBOARD','COMPLETED','CANCELLED','EXPIRED']);}
+  match /pins/{pin} {
+   allow get: if signed();
+   allow create,update: if registered() && pin.matches('^[0-9]{6}$') && request.resource.data.keys().hasOnly(['hostId','sessionId','expiresAt']) && request.resource.data.hostId==request.auth.uid && request.resource.data.expiresAt>request.time.toMillis() && request.resource.data.expiresAt<=request.time.toMillis()+14580000 && (!exists(/databases/$(database)/documents/pins/$(pin)) || resource.data.expiresAt<=request.time.toMillis()) && afterGame(request.resource.data.sessionId).hostId==request.auth.uid && afterGame(request.resource.data.sessionId).pin==pin && afterGame(request.resource.data.sessionId).expiresAt==request.resource.data.expiresAt;
+   allow delete: if registered() && resource.data.hostId==request.auth.uid;
+  }
+  match /games/{sid} {
+   allow get: if registered() && resource.data.hostId==request.auth.uid || participant(sid);
+   allow create: if registered() && validGame(request.resource.data) && request.resource.data.id==sid && request.resource.data.state=='LOBBY' && request.resource.data.version==0 && request.resource.data.expiresAt>request.time.toMillis() && request.resource.data.expiresAt<=request.time.toMillis()+14580000;
+   allow update: if registered() && resource.data.hostId==request.auth.uid && validGame(request.resource.data) && request.resource.data.id==sid && request.resource.data.pin==resource.data.pin && request.resource.data.expiresAt==resource.data.expiresAt && request.resource.data.version==resource.data.version+1 && !(resource.data.state in ['COMPLETED','CANCELLED','EXPIRED']);
+   match /host/{key} {
+    allow get: if host(sid);
+    allow create,update: if registered() && key=='state' && afterGame(sid).hostId==request.auth.uid && request.resource.data.keys().hasOnly(['hostId','room']) && request.resource.data.hostId==request.auth.uid;
+   }
+   match /members/{uid} {
+    allow get: if owner(uid)||host(sid)||participant(sid);
+    allow list: if host(sid)||participant(sid);
+    allow create: if owner(uid) && game(sid).hostId!=uid && game(sid).state=='LOBBY' && !game(sid).locked && game(sid).expiresAt>request.time.toMillis() && request.resource.data.keys().hasOnly(['uid','nickname','avatar','joinedAt','removed']) && request.resource.data.uid==uid && request.resource.data.nickname is string && request.resource.data.nickname.size()>=2 && request.resource.data.nickname.size()<=24 && request.resource.data.avatar in ['🚀','🦊','🐱','🐼','🐸','🤖','🐙','⭐'] && request.resource.data.joinedAt==request.time && request.resource.data.removed==false;
+    allow update: if host(sid) && game(sid).state in ['LOBBY','LEADERBOARD'] && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['removed']) && request.resource.data.removed==true;
+   }
+   match /questions/{qid}/answers/{uid} {
+    function validAnswer(v,q){return q.type=='short'?(v is string && v.size()>0 && v.size()<=300):(v is list && v.size()>=1 && v.size()<=q.options.size() && v.toSet().size()==v.size() && v.hasOnly([0,1,2,3,4,5]) && (q.options.size()>2||v.hasOnly([0,1])) && (q.options.size()>3||v.hasOnly([0,1,2])) && (q.options.size()>4||v.hasOnly([0,1,2,3])) && (q.options.size()>5||v.hasOnly([0,1,2,3,4])) && (q.type=='multi'||v.size()==1));}
+    allow get: if host(sid)||(owner(uid)&&participant(sid));
+    allow list: if host(sid);
+    allow create: if owner(uid)&&participant(sid)&&game(sid).state=='QUESTION_ACTIVE'&&game(sid).question.id==qid&&game(sid).deadline>request.time.toMillis()&&game(sid).expiresAt>request.time.toMillis()&&request.resource.data.keys().hasOnly(['uid','questionId','version','answer','deadline','submittedAt'])&&request.resource.data.uid==uid&&request.resource.data.questionId==qid&&request.resource.data.version==game(sid).version&&request.resource.data.deadline==game(sid).deadline&&request.resource.data.submittedAt==request.time&&validAnswer(request.resource.data.answer,game(sid).question);
+   }
+  }
+  match /gameHistory/{id} {
+   allow read: if registered() && resource.data.hostId==request.auth.uid;
+   allow create: if registered() && afterGame(id).state=='COMPLETED' && afterGame(id).hostId==request.auth.uid && request.resource.data.hostId==request.auth.uid && request.resource.data.id==id && request.resource.data.players==afterGame(id).leaderboard && request.resource.data.questionStats is list && request.resource.data.questionStats.size()<=50;
+  }
+  match /players/{uid}/rewards/{sid} {
+   allow read: if owner(uid);
+   allow create: if registered() && afterGame(sid).state=='COMPLETED' && afterGame(sid).hostId==request.auth.uid && request.resource.data.keys().hasOnly(['hostId','sessionId','player','playerCount','completedAt']) && request.resource.data.hostId==request.auth.uid && request.resource.data.sessionId==sid && request.resource.data.player.uid==uid && request.resource.data.player in afterGame(sid).leaderboard && request.resource.data.playerCount==afterGame(sid).leaderboard.size();
+  }
+  match /{document=**} {allow read,write: if false;}
+ }
+}

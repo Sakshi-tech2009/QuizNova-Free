@@ -1,0 +1,7 @@
+'use client';
+import {Canvas,useFrame} from '@react-three/fiber';
+import {Float,MeshDistortMaterial,OrbitControls,RoundedBox} from '@react-three/drei';
+import {useRef} from 'react';
+import type {Group} from 'three';
+function Objects(){const group=useRef<Group>(null);useFrame(({clock})=>{if(group.current)group.current.rotation.y=Math.sin(clock.elapsedTime*.28)*.3;});return <group ref={group}><Float speed={1.7} rotationIntensity={.35} floatIntensity={.8}><mesh rotation={[.3,.2,.4]}><icosahedronGeometry args={[1.25,1]}/><MeshDistortMaterial color="#7c3aed" metalness={.45} roughness={.26} distort={.12} speed={1.4}/></mesh><mesh rotation={[Math.PI/2,0,.4]}><torusGeometry args={[1.72,.065,16,96]}/><meshStandardMaterial color="#22d3ee" emissive="#0891b2" emissiveIntensity={.8}/></mesh></Float>{[[-2.1,1.1,0],[2.1,.7,0],[1.5,-1.5,.5],[-1.7,-1.2,.2]].map((p,i)=><Float key={i} speed={1+i*.2} floatIntensity={.65}><RoundedBox args={[.75,.75,.22]} radius={.12} position={p as [number,number,number]} rotation={[.2,.35,i*.3]}><meshStandardMaterial color={['#22d3ee','#facc15','#ec4899','#8b5cf6'][i]} metalness={.35} roughness={.28}/></RoundedBox></Float>)}</group>}
+export default function Scene(){return <div className="scene" aria-hidden="true"><Canvas dpr={[1,1.5]} camera={{position:[0,0,6],fov:45}}><ambientLight intensity={1.5}/><directionalLight position={[4,5,5]} intensity={3}/><pointLight position={[-4,0,2]} color="#22d3ee" intensity={18}/><Objects/><OrbitControls enableZoom={false} enablePan={false} autoRotate={false}/></Canvas></div>}

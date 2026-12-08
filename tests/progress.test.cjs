@@ -1,0 +1,4 @@
+const {test}=require('node:test');const assert=require('node:assert/strict');const {reward}=require('../core/progress.js');
+test('first game awards XP, level and achievements from trusted score',()=>{const p=reward(null,{score:5000,correct:10,rank:1},3,1);assert.equal(p.xp,175);assert.equal(p.games,1);assert.equal(p.wins,1);assert.deepEqual(p.achievements,['first-game','winner','score-5000']);});
+test('cumulative progress preserves best score and advances level',()=>{const p=reward({xp:245,games:9,correct:99,wins:0,bestScore:7000},{score:100,correct:1,rank:2},4,2);assert.equal(p.level,2);assert.equal(p.bestScore,7000);assert.deepEqual(p.achievements,['first-game','ten-games','century','score-5000']);});
+test('solo games do not award multiplayer wins',()=>{assert.equal(reward(null,{rank:1,score:1,correct:1},1,1).wins,0);});

@@ -1,0 +1,1 @@
+{"indexes":[{"collectionGroup":"quizzes","queryScope":"COLLECTION","fields":[{"fieldPath":"ownerId","order":"ASCENDING"},{"fieldPath":"updatedAt","order":"DESCENDING"}]},{"collectionGroup":"gameHistory","queryScope":"COLLECTION","fields":[{"fieldPath":"hostId","order":"ASCENDING"},{"fieldPath":"completedAt","order":"DESCENDING"}]}],"fieldOverrides":[]}
